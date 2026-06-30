@@ -528,20 +528,29 @@ def menu_test_api():
             prompt = "Hello! Reply with just 'OK' to confirm you work."
 
             print(f"\n\033[36m  ─── Testing all {len(accounts)} accounts ({model}) ───\033[0m\n")
-            success = 0
-            failed = 0
-            for i, acc in enumerate(accounts):
-                email = acc.get("email", "N/A")[:30]
+
+            import concurrent.futures
+
+            results = [None] * len(accounts)
+
+            def test_one(index, acc):
                 token = acc.get("access_token", "")
-                sys.stdout.write(f"  [{i+1}/{len(accounts)}] {email:<32} ")
-                sys.stdout.flush()
                 result, error = test_chat_silent(token, model=model, prompt=prompt)
-                if result:
-                    print(f"\033[32m✓ OK\033[0m")
-                    success += 1
-                else:
-                    print(f"\033[31m✖ FAIL\033[0m")
-                    failed += 1
+                return index, acc.get("email", "N/A")[:30], bool(result)
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
+                futures = [executor.submit(test_one, i, acc) for i, acc in enumerate(accounts)]
+                success = 0
+                failed = 0
+                for future in concurrent.futures.as_completed(futures):
+                    idx, email, ok = future.result()
+                    if ok:
+                        status = f"\033[32m✓ OK\033[0m"
+                        success += 1
+                    else:
+                        status = f"\033[31m✖ FAIL\033[0m"
+                        failed += 1
+                    print(f"  [{idx+1}/{len(accounts)}] {email:<32} {status}")
 
             print(f"\n  {'─' * 50}")
             print(f"  \033[32m✓ Success: {success}\033[0m | \033[31m✖ Failed: {failed}\033[0m | Total: {len(accounts)}")
