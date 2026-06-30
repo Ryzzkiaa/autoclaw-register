@@ -8,6 +8,7 @@ email.txt
 __pycache__/
 *.pyc
 *.pyo
+*.log
 venv/
 .env
 
@@ -18,8 +19,5 @@ browser_profile_*/
 .vscode/
 .idea/
 
-# Old/test files
+# Temp files
 *.har
-google_login.py
-google_login_2.py
-test_autoclaw.py

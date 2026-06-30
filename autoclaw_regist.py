@@ -29,13 +29,14 @@ import sys
 # ═══════════════════════════════════════════════════════════
 CONFIG_FILE = "config.json"
 
+
 def load_config():
     defaults = {
         "password": "masuk123",
         "batch_size": 1,
         "email_file": "email.txt",
         "accounts_file": "autoclaw_accounts.json",
-        "tokens_file": "accesstoken.txt"
+        "tokens_file": "accesstoken.txt",
     }
     if os.path.exists(CONFIG_FILE):
         try:
@@ -46,9 +47,11 @@ def load_config():
             pass
     return defaults
 
+
 def save_config(cfg):
     with open(CONFIG_FILE, "w") as f:
         json.dump(cfg, f, indent=2)
+
 
 config = load_config()
 PASSWORD = config["password"]
@@ -78,7 +81,7 @@ MODELS = {
 # UTILS
 # ═══════════════════════════════════════════════════════════
 def clear():
-    os.system('cls' if os.name == 'nt' else 'clear')
+    os.system("cls" if os.name == "nt" else "clear")
 
 
 def banner():
@@ -144,7 +147,7 @@ def get_google_oauth_url(device_id):
         "device_id": device_id,
         "source_id": "web",
         "navigate_uri": REDIRECT_URI,
-        "client_type": "web"
+        "client_type": "web",
     }
     response = requests.post(url, json=body, headers=get_auth_headers())
     data = response.json()
@@ -168,7 +171,11 @@ def get_wallet_balance(access_token):
     return "N/A"
 
 
-def test_chat(access_token, model="openrouter_glm-5.2", prompt="Hello! What model are you? Reply in 1 sentence."):
+def test_chat(
+    access_token,
+    model="openrouter_glm-5.2",
+    prompt="Hello! What model are you? Reply in 1 sentence.",
+):
     """Test chat completion"""
     ts = str(int(time.time()))
     headers = {
@@ -191,7 +198,9 @@ def test_chat(access_token, model="openrouter_glm-5.2", prompt="Hello! What mode
         "temperature": 0.7,
     }
 
-    resp = requests.post(f"{PROXY_URL}/chat/completions", json=body, headers=headers, stream=True)
+    resp = requests.post(
+        f"{PROXY_URL}/chat/completions", json=body, headers=headers, stream=True
+    )
     if resp.status_code != 200:
         return None, resp.text
 
@@ -239,7 +248,13 @@ def test_chat_silent(access_token, model="openrouter_glm-5.2", prompt="Hello"):
         "temperature": 0.7,
     }
     try:
-        resp = requests.post(f"{PROXY_URL}/chat/completions", json=body, headers=headers, stream=True, timeout=15)
+        resp = requests.post(
+            f"{PROXY_URL}/chat/completions",
+            json=body,
+            headers=headers,
+            stream=True,
+            timeout=15,
+        )
         if resp.status_code != 200:
             return None, resp.text
         full = ""
@@ -269,7 +284,7 @@ async def register_autoclaw(email, password, browser):
     device_id = str(uuid.uuid4())
     context = await browser.new_context(
         viewport={"width": 1280, "height": 800},
-        user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36"
+        user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
     )
     page = await context.new_page()
 
@@ -278,7 +293,10 @@ async def register_autoclaw(email, password, browser):
     async def handle_response(response):
         try:
             url = response.url
-            if "/userapi/v1/refresh" in url or "/userapi/overseasv1/google-oauth-login" in url:
+            if (
+                "/userapi/v1/refresh" in url
+                or "/userapi/overseasv1/google-oauth-login" in url
+            ):
                 body = await response.json()
                 if body.get("code") == 0 and body.get("data", {}).get("access_token"):
                     tokens["access_token"] = body["data"]["access_token"]
@@ -309,7 +327,7 @@ async def register_autoclaw(email, password, browser):
         print(f"  ├─ Entering email...")
         await page.wait_for_load_state("domcontentloaded")
         await asyncio.sleep(2)
-        email_input = page.locator('#identifierId')
+        email_input = page.locator("#identifierId")
         if not await email_input.is_visible(timeout=3000):
             email_input = page.locator('input[type="email"]')
         if not await email_input.is_visible(timeout=3000):
@@ -317,7 +335,7 @@ async def register_autoclaw(email, password, browser):
         await email_input.click()
         await email_input.type(email, delay=50)
         await asyncio.sleep(1)
-        next_btn = page.locator('#identifierNext')
+        next_btn = page.locator("#identifierNext")
         if await next_btn.is_visible(timeout=3000):
             await next_btn.click()
         else:
@@ -332,7 +350,7 @@ async def register_autoclaw(email, password, browser):
         await password_input.click()
         await password_input.type(password, delay=50)
         await asyncio.sleep(1)
-        next_btn = page.locator('#passwordNext')
+        next_btn = page.locator("#passwordNext")
         if await next_btn.is_visible(timeout=3000):
             await next_btn.click()
         else:
@@ -346,7 +364,9 @@ async def register_autoclaw(email, password, browser):
             await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             await asyncio.sleep(1)
             try:
-                btn = page.locator('button:has-text("I understand"), button:has-text("Saya mengerti"), input[type="submit"]').first
+                btn = page.locator(
+                    'button:has-text("I understand"), button:has-text("Saya mengerti"), input[type="submit"]'
+                ).first
                 await btn.wait_for(state="visible", timeout=5000)
                 await btn.click()
                 await asyncio.sleep(3)
@@ -355,7 +375,9 @@ async def register_autoclaw(email, password, browser):
 
         # Step 6: Handle consent
         try:
-            continue_btn = page.locator('button:has-text("Lanjutkan"), button:has-text("Continue"), button:has-text("Allow")')
+            continue_btn = page.locator(
+                'button:has-text("Lanjutkan"), button:has-text("Continue"), button:has-text("Allow")'
+            )
             await continue_btn.first.wait_for(state="visible", timeout=15000)
             print(f"  ├─ Clicking consent...")
             await continue_btn.first.click()
@@ -381,7 +403,7 @@ async def register_autoclaw(email, password, browser):
         if not tokens["access_token"]:
             print(f"  ├─ Trying localStorage...")
             await asyncio.sleep(3)
-            storage_data = await page.evaluate('''() => {
+            storage_data = await page.evaluate("""() => {
                 let result = {};
                 for (let i = 0; i < localStorage.length; i++) {
                     let key = localStorage.key(i);
@@ -391,7 +413,7 @@ async def register_autoclaw(email, password, browser):
                     }
                 }
                 return result;
-            }''')
+            }""")
             if storage_data:
                 for key, val in storage_data.items():
                     if "Bearer" in val or val.startswith("eyJ"):
@@ -410,14 +432,16 @@ async def register_autoclaw(email, password, browser):
 
             # Save to accounts
             accounts = load_accounts()
-            accounts.append({
-                "email": email,
-                "device_id": device_id,
-                "access_token": access_token,
-                "refresh_token": refresh_tok,
-                "balance": balance,
-                "registered_at": time.strftime("%Y-%m-%d %H:%M:%S")
-            })
+            accounts.append(
+                {
+                    "email": email,
+                    "device_id": device_id,
+                    "access_token": access_token,
+                    "refresh_token": refresh_tok,
+                    "balance": balance,
+                    "registered_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                }
+            )
             save_accounts(accounts)
             print(f"\033[32m  └─ ✓ Saved!\033[0m")
 
@@ -478,15 +502,17 @@ async def menu_register():
 
     async with async_playwright() as p:
         for i in range(0, len(emails), BATCH_SIZE):
-            batch = emails[i:i + BATCH_SIZE]
-            print(f"\n\033[36m  ═══ Batch {i // BATCH_SIZE + 1}/{(len(emails) + BATCH_SIZE - 1) // BATCH_SIZE} ═══\033[0m")
+            batch = emails[i : i + BATCH_SIZE]
+            print(
+                f"\n\033[36m  ═══ Batch {i // BATCH_SIZE + 1}/{(len(emails) + BATCH_SIZE - 1) // BATCH_SIZE} ═══\033[0m"
+            )
 
             tasks = []
             for email in batch:
                 browser = await p.chromium.launch(
-                    headless=False,
+                    headless=True,
                     channel="chrome",
-                    args=["--disable-blink-features=AutomationControlled"]
+                    args=["--disable-blink-features=AutomationControlled"],
                 )
                 task = register_autoclaw(email, PASSWORD, browser)
                 tasks.append(task)
@@ -511,7 +537,9 @@ def menu_test_api():
     if accounts:
         print(f"\n  Found {len(accounts)} saved accounts:")
         for i, acc in enumerate(accounts[:10]):
-            print(f"    [{i+1}] {acc.get('email', 'N/A')} | Balance: {acc.get('balance', '?')}")
+            print(
+                f"    [{i + 1}] {acc.get('email', 'N/A')} | Balance: {acc.get('balance', '?')}"
+            )
         if len(accounts) > 10:
             print(f"    ... and {len(accounts) - 10} more")
         print(f"    [A] Test ALL accounts")
@@ -527,7 +555,9 @@ def menu_test_api():
             model = MODELS.get(model_choice, MODELS["1"])["id"]
             prompt = "Hello! Reply with just 'OK' to confirm you work."
 
-            print(f"\n\033[36m  ─── Testing all {len(accounts)} accounts ({model}) ───\033[0m\n")
+            print(
+                f"\n\033[36m  ─── Testing all {len(accounts)} accounts ({model}) ───\033[0m\n"
+            )
 
             import concurrent.futures
 
@@ -539,7 +569,9 @@ def menu_test_api():
                 return index, acc.get("email", "N/A")[:30], bool(result)
 
             with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-                futures = [executor.submit(test_one, i, acc) for i, acc in enumerate(accounts)]
+                futures = [
+                    executor.submit(test_one, i, acc) for i, acc in enumerate(accounts)
+                ]
                 success = 0
                 failed = 0
                 for future in concurrent.futures.as_completed(futures):
@@ -550,10 +582,12 @@ def menu_test_api():
                     else:
                         status = f"\033[31m✖ FAIL\033[0m"
                         failed += 1
-                    print(f"  [{idx+1}/{len(accounts)}] {email:<32} {status}")
+                    print(f"  [{idx + 1}/{len(accounts)}] {email:<32} {status}")
 
             print(f"\n  {'─' * 50}")
-            print(f"  \033[32m✓ Success: {success}\033[0m | \033[31m✖ Failed: {failed}\033[0m | Total: {len(accounts)}")
+            print(
+                f"  \033[32m✓ Success: {success}\033[0m | \033[31m✖ Failed: {failed}\033[0m | Total: {len(accounts)}"
+            )
             return
 
         elif choice.isdigit() and 1 <= int(choice) <= len(accounts):
@@ -642,7 +676,7 @@ def menu_show_accounts():
         email = acc.get("email", "N/A")[:33]
         balance = acc.get("balance", "?")
         date = acc.get("registered_at", "?")[:10]
-        print(f"  {i+1:<4} {email:<35} {str(balance):<10} {date}")
+        print(f"  {i + 1:<4} {email:<35} {str(balance):<10} {date}")
 
     if len(accounts) > 10:
         print(f"  ... and {len(accounts) - 10} more accounts")
