@@ -1,0 +1,25 @@
+# Accounts & tokens (sensitive)
+autoclaw_accounts.json
+accesstoken.txt
+config.json
+email.txt
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.env
+
+# Browser profiles
+browser_profile_*/
+
+# IDE
+.vscode/
+.idea/
+
+# Old/test files
+*.har
+google_login.py
+google_login_2.py
+test_autoclaw.py
