@@ -1,17 +1,15 @@
 """
 ╔══════════════════════════════════════════════════════════╗
 ║             AutoClaw Auto Register Tool                  ║
-║         Google OAuth | LLM Proxy | Free 2000 pts        ║
+║         Z.ai OAuth | LLM Proxy | Free 2300 pts          ║
 ╚══════════════════════════════════════════════════════════╝
 
 Features:
-- Auto register via Google OAuth (first login = register)
-- New accounts get 2000 bonus points
+- Auto register via Z.ai OAuth (Google login through chat.z.ai)
+- New accounts get 2300 bonus points
 - Test API key / chat completion
 - Check wallet balance
 - OpenAI-compatible LLM proxy
-
-GitHub: https://github.com/xxx/autoclaw-tools
 """
 
 import asyncio
@@ -156,6 +154,21 @@ def get_google_oauth_url(device_id):
     return None, None
 
 
+def get_zai_oauth_url(device_id):
+    """Get Z.ai OAuth URL from AutoClaw API (login via chat.z.ai)"""
+    url = f"{BASE_URL}/userapi/overseasv1/zai-oauth-url"
+    body = {
+        "device_id": device_id,
+        "source_id": "web",
+        "navigate_uri": "https://autoclaw.z.ai/web/?webOAuthCallback=zai",
+    }
+    response = requests.post(url, json=body, headers=get_auth_headers())
+    data = response.json()
+    if data.get("code") == 0:
+        return data["data"]["oauth_url"], data["data"]["state"]
+    return None, None
+
+
 def get_wallet_balance(access_token):
     """Get wallet balance"""
     url = f"{BASE_URL}/agent-assetmgr/api/v2/wallets?biz_app_id=autoclaw"
@@ -280,8 +293,7 @@ def test_chat_silent(access_token, model="openrouter_glm-5.2", prompt="Hello"):
 # REGISTER FUNCTION
 # ═══════════════════════════════════════════════════════════
 async def register_autoclaw(email, password, browser):
-    """Register AutoClaw account via Google OAuth"""
-    device_id = str(uuid.uuid4())
+    """Register AutoClaw account via Z.ai OAuth (Google login through chat.z.ai)"""
     context = await browser.new_context(
         viewport={"width": 1280, "height": 800},
         user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
@@ -295,7 +307,7 @@ async def register_autoclaw(email, password, browser):
             url = response.url
             if (
                 "/userapi/v1/refresh" in url
-                or "/userapi/overseasv1/google-oauth-login" in url
+                or "/userapi/overseasv1/zai-oauth-login" in url
             ):
                 body = await response.json()
                 if body.get("code") == 0 and body.get("data", {}).get("access_token"):
@@ -309,58 +321,95 @@ async def register_autoclaw(email, password, browser):
 
     try:
         print(f"\n\033[36m  ┌─ Processing: {email}\033[0m")
+
+        # Step 1: Load SPA to get device_id from localStorage
+        print(f"  ├─ Loading SPA for device_id...")
+        await page.goto("https://autoclaw.z.ai/web/")
+        await asyncio.sleep(5)
+        device_id = await page.evaluate(
+            "() => localStorage.getItem('autoclaw.web.deviceId')"
+        )
+        if not device_id:
+            device_id = str(uuid.uuid4())
+            await page.evaluate(
+                f"() => localStorage.setItem('autoclaw.web.deviceId', '{device_id}')"
+            )
         print(f"  │  Device ID: {device_id[:20]}...")
 
-        # Step 1: Get OAuth URL
-        print(f"  ├─ Getting OAuth URL...")
-        oauth_url, state = get_google_oauth_url(device_id)
+        # Step 2: Get Z.ai OAuth URL
+        print(f"  ├─ Getting Z.ai OAuth URL...")
+        oauth_url, state = get_zai_oauth_url(device_id)
         if not oauth_url:
             print(f"\033[31m  └─ ✖ Failed to get OAuth URL\033[0m")
             return None
 
-        # Step 2: Google OAuth
-        print(f"  ├─ Opening Google login...")
+        # Step 3: Open Z.ai OAuth page
+        print(f"  ├─ Opening Z.ai OAuth...")
         await page.goto(oauth_url)
-        await asyncio.sleep(2)
+        await asyncio.sleep(5)
 
-        # Step 3: Enter email
-        print(f"  ├─ Entering email...")
-        await page.wait_for_load_state("domcontentloaded")
-        await asyncio.sleep(2)
-        email_input = page.locator("#identifierId")
-        if not await email_input.is_visible(timeout=3000):
-            email_input = page.locator('input[type="email"]')
-        if not await email_input.is_visible(timeout=3000):
-            email_input = page.locator('input[name="identifier"]')
-        await email_input.click()
-        await email_input.type(email, delay=50)
-        await asyncio.sleep(1)
-        next_btn = page.locator("#identifierNext")
-        if await next_btn.is_visible(timeout=3000):
-            await next_btn.click()
-        else:
-            await page.keyboard.press("Enter")
-        await asyncio.sleep(3)
+        # Step 4: Click Google login button on Z.ai page
+        print(f"  ├─ Clicking Google login...")
+        google_clicked = False
+        for sel in [
+            'button:has-text("Google")',
+            'a:has-text("Google")',
+            '[class*="google"]',
+            'a[href*="google"]',
+        ]:
+            try:
+                el = page.locator(sel).first
+                if await el.is_visible(timeout=2000):
+                    await el.click()
+                    google_clicked = True
+                    break
+            except:
+                pass
+        if not google_clicked:
+            print(f"\033[31m  └─ ✖ Google button not found on Z.ai page\033[0m")
+            await page.screenshot(path="/tmp/zai_no_google.png")
+            return None
+        await asyncio.sleep(5)
 
-        # Step 4: Enter password
-        print(f"  ├─ Entering password...")
-        await page.wait_for_selector('input[type="password"]', timeout=10000)
-        await asyncio.sleep(1)
-        password_input = page.locator('input[type="password"]')
-        await password_input.click()
-        await password_input.type(password, delay=50)
-        await asyncio.sleep(1)
-        next_btn = page.locator("#passwordNext")
-        if await next_btn.is_visible(timeout=3000):
-            await next_btn.click()
-        else:
-            await page.keyboard.press("Enter")
-        await asyncio.sleep(3)
+        # Step 5: Google login - enter email
+        if "accounts.google.com" in page.url:
+            print(f"  ├─ Entering email...")
+            await page.wait_for_load_state("domcontentloaded")
+            await asyncio.sleep(2)
+            email_input = page.locator("#identifierId")
+            if not await email_input.is_visible(timeout=3000):
+                email_input = page.locator('input[type="email"]')
+            if not await email_input.is_visible(timeout=3000):
+                email_input = page.locator('input[name="identifier"]')
+            await email_input.click()
+            await email_input.type(email, delay=50)
+            await asyncio.sleep(1)
+            next_btn = page.locator("#identifierNext")
+            if await next_btn.is_visible(timeout=3000):
+                await next_btn.click()
+            else:
+                await page.keyboard.press("Enter")
+            await asyncio.sleep(4)
 
-        # Step 5: Handle workspace terms
+            # Step 6: Enter password
+            print(f"  ├─ Entering password...")
+            await page.wait_for_selector('input[type="password"]', timeout=10000)
+            await asyncio.sleep(1)
+            password_input = page.locator('input[type="password"]')
+            await password_input.click()
+            await password_input.type(password, delay=50)
+            await asyncio.sleep(1)
+            next_btn = page.locator("#passwordNext")
+            if await next_btn.is_visible(timeout=3000):
+                await next_btn.click()
+            else:
+                await page.keyboard.press("Enter")
+            await asyncio.sleep(6)
+
+        # Step 6.5: Handle workspace terms of service
         await asyncio.sleep(2)
         if "workspacetermsofservice" in page.url or "speedbump" in page.url:
-            print(f"  ├─ Accepting terms...")
+            print(f"  ├─ Accepting workspace terms...")
             await page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             await asyncio.sleep(1)
             try:
@@ -373,28 +422,50 @@ async def register_autoclaw(email, password, browser):
             except:
                 pass
 
-        # Step 6: Handle consent
-        try:
-            continue_btn = page.locator(
-                'button:has-text("Lanjutkan"), button:has-text("Continue"), button:has-text("Allow")'
-            )
-            await continue_btn.first.wait_for(state="visible", timeout=15000)
-            print(f"  ├─ Clicking consent...")
-            await continue_btn.first.click()
-            await asyncio.sleep(3)
-        except:
-            pass
+        # Step 7: Handle Google consent (Continue button)
+        print(f"  ├─ Handling Google consent...")
+        for _ in range(3):
+            try:
+                btn = page.locator(
+                    'button:has-text("Continue"), button:has-text("Allow"), button:has-text("Lanjutkan")'
+                ).first
+                if await btn.is_visible(timeout=3000):
+                    await btn.click()
+                    await asyncio.sleep(4)
+                    break
+            except:
+                pass
+            await asyncio.sleep(2)
 
-        # Step 7: Wait redirect
-        print(f"  ├─ Waiting for redirect...")
-        try:
-            await page.wait_for_url("**/autoclaw.z.ai/**", timeout=30000)
-        except:
-            pass
+        # Step 8: Handle Z.ai consent (checkbox + Continue)
+        print(f"  ├─ Handling Z.ai consent...")
+        for _ in range(5):
+            await asyncio.sleep(2)
+            # Check checkbox
+            try:
+                cb = page.locator('input[type="checkbox"], [role="checkbox"]').first
+                if await cb.is_visible(timeout=1500):
+                    if not await cb.is_checked():
+                        await cb.click()
+                        await asyncio.sleep(1)
+            except:
+                pass
+            # Click continue
+            try:
+                btn = page.locator(
+                    'button:has-text("Continue"), button:has-text("Allow"), button:has-text("Authorize"), button:has-text("Agree")'
+                ).first
+                if await btn.is_visible(timeout=1500):
+                    await btn.click()
+                    await asyncio.sleep(4)
+            except:
+                pass
+            if "autoclaw.z.ai" in page.url or tokens["access_token"]:
+                break
 
-        # Step 8: Wait for token
+        # Step 9: Wait for token
         print(f"  ├─ Waiting for token...")
-        for _ in range(15):
+        for _ in range(20):
             if tokens["access_token"]:
                 break
             await asyncio.sleep(1)
@@ -414,13 +485,12 @@ async def register_autoclaw(email, password, browser):
                 }
                 return result;
             }""")
-            if storage_data:
-                for key, val in storage_data.items():
-                    if "Bearer" in val or val.startswith("eyJ"):
-                        if "refresh" in key.lower():
-                            tokens["refresh_token"] = val
-                        else:
-                            tokens["access_token"] = val
+            for key, val in storage_data.items():
+                if "Bearer" in val or val.startswith("eyJ"):
+                    if "refresh" in key.lower():
+                        tokens["refresh_token"] = val
+                    elif "auth" in key.lower() and "token" in key.lower():
+                        tokens["access_token"] = val
 
         if tokens["access_token"]:
             access_token = tokens["access_token"]
@@ -430,7 +500,6 @@ async def register_autoclaw(email, password, browser):
             print(f"\033[32m  ├─ ✓ Registered successfully!\033[0m")
             print(f"\033[32m  ├─ ✓ Balance: {balance} points\033[0m")
 
-            # Save to accounts
             accounts = load_accounts()
             accounts.append(
                 {
@@ -439,6 +508,7 @@ async def register_autoclaw(email, password, browser):
                     "access_token": access_token,
                     "refresh_token": refresh_tok,
                     "balance": balance,
+                    "provider": "zai",
                     "registered_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                 }
             )
@@ -482,13 +552,23 @@ async def menu_register():
         return
 
     with open(EMAIL_FILE, "r") as f:
-        emails = [line.strip() for line in f if line.strip() and "@" in line]
+        all_emails = [line.strip() for line in f if line.strip() and "@" in line]
 
-    if not emails:
+    if not all_emails:
         print(f"\n\033[31m  [!] No emails in {EMAIL_FILE}\033[0m")
         return
 
+    existing = {
+        (a.get("email", ""), a.get("provider", "google")) for a in load_accounts()
+    }
+    emails = [e for e in all_emails if (e, "zai") not in existing]
+    skipped = len(all_emails) - len(emails)
+
     print(f"\n  Emails found  : \033[33m{len(emails)}\033[0m")
+    if skipped:
+        print(
+            f"  Skipped       : \033[90m{skipped} (already registered via zai)\033[0m"
+        )
     print(f"  Password      : \033[33m{PASSWORD}\033[0m")
     print(f"  Batch size    : \033[33m{BATCH_SIZE}\033[0m")
     print(f"  Output        : \033[33m{ACCOUNTS_FILE} + {TOKENS_FILE}\033[0m")
