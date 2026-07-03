@@ -1,13 +1,19 @@
 # Accounts & tokens (sensitive)
 autoclaw_accounts.json
+autoclaw_accounts_*.json
 accesstoken.txt
 config.json
 email.txt
+*.bak
+*.bak*
+.omo/
+flux*_garden.png
 
 # Python
 __pycache__/
 *.pyc
 *.pyo
+*.log
 venv/
 .env
 
@@ -18,8 +24,5 @@ browser_profile_*/
 .vscode/
 .idea/
 
-# Old/test files
+# Temp files
 *.har
-google_login.py
-google_login_2.py
-test_autoclaw.py
