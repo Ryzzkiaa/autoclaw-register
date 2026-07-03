@@ -1,8 +1,13 @@
 # Accounts & tokens (sensitive)
 autoclaw_accounts.json
+autoclaw_accounts_*.json
 accesstoken.txt
 config.json
 email.txt
+*.bak
+*.bak*
+.omo/
+flux*_garden.png
 
 # Python
 __pycache__/
